@@ -17,6 +17,13 @@ EYE_CASCADE = cv2.CascadeClassifier(
 )
 
 
+def preprocess_gray(image):
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    gray = cv2.GaussianBlur(gray, (3, 3), 0)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    return clahe.apply(gray)
+
+
 def decode_image(data_url):
     if "," not in data_url:
         raise ValueError("Invalid base64 image")
@@ -34,13 +41,19 @@ def detect_primary_face(image):
     if image is None or image.size == 0:
         return None
 
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    faces = FACE_CASCADE.detectMultiScale(
-        gray,
-        scaleFactor=1.2,
-        minNeighbors=5,
-        minSize=(90, 90),
-    )
+    gray = preprocess_gray(image)
+    detection_settings = [
+        {"scaleFactor": 1.12, "minNeighbors": 5, "minSize": (80, 80)},
+        {"scaleFactor": 1.08, "minNeighbors": 4, "minSize": (72, 72)},
+        {"scaleFactor": 1.05, "minNeighbors": 3, "minSize": (64, 64)},
+    ]
+
+    faces = []
+    for settings in detection_settings:
+        faces = FACE_CASCADE.detectMultiScale(gray, **settings)
+        if len(faces) > 0:
+            break
+
     if len(faces) == 0:
         return None
 
@@ -61,15 +74,16 @@ def face_movement(face_a, face_b):
 
 def blink_detected(image, face):
     x, y, w, h = face
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    roi = gray[y : y + h, x : x + w]
+    gray = preprocess_gray(image)
+    upper_face_height = max(h // 2, 1)
+    roi = gray[y : y + upper_face_height, x : x + w]
     eyes = EYE_CASCADE.detectMultiScale(
         roi,
-        scaleFactor=1.1,
-        minNeighbors=6,
-        minSize=(18, 18),
+        scaleFactor=1.05,
+        minNeighbors=3,
+        minSize=(14, 14),
     )
-    return len(eyes) < 2
+    return len(eyes) <= 1, len(eyes)
 
 
 def crop_face(image, face):
@@ -81,21 +95,46 @@ def crop_face(image, face):
 
 
 def compare_faces(reference_image, captured_image):
-    orb = cv2.ORB_create(1000)
-    _kp1, des1 = orb.detectAndCompute(reference_image, None)
-    _kp2, des2 = orb.detectAndCompute(captured_image, None)
+    reference_gray = preprocess_gray(reference_image)
+    captured_gray = preprocess_gray(captured_image)
 
+    orb = cv2.ORB_create(1500)
+    kp1, des1 = orb.detectAndCompute(reference_gray, None)
+    kp2, des2 = orb.detectAndCompute(captured_gray, None)
     if des1 is None or des2 is None:
-        return 0.0
+        orb_score = 0.0
+    else:
+        matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
+        matches = matcher.knnMatch(des1, des2, k=2)
+        good_matches = []
+        for pair in matches:
+            if len(pair) != 2:
+                continue
+            first, second = pair
+            if first.distance < 0.78 * second.distance:
+                good_matches.append(first)
 
-    matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
-    matches = matcher.match(des1, des2)
-    if not matches:
-        return 0.0
+        keypoint_floor = max(min(len(kp1), len(kp2)), 1)
+        orb_score = min(len(good_matches) / max(keypoint_floor * 0.35, 12), 1.0)
 
-    good_matches = [match for match in matches if match.distance < 55]
-    score = min(len(good_matches) / 40.0, 1.0)
-    return float(score)
+    ref_hist = cv2.calcHist([reference_gray], [0], None, [64], [0, 256])
+    cap_hist = cv2.calcHist([captured_gray], [0], None, [64], [0, 256])
+    cv2.normalize(ref_hist, ref_hist)
+    cv2.normalize(cap_hist, cap_hist)
+    hist_similarity = cv2.compareHist(ref_hist, cap_hist, cv2.HISTCMP_CORREL)
+    hist_score = float(max(0.0, min((hist_similarity + 1.0) / 2.0, 1.0)))
+
+    absolute_diff = cv2.absdiff(reference_gray, captured_gray)
+    diff_score = 1.0 - float(np.mean(absolute_diff) / 255.0)
+    diff_score = max(0.0, min(diff_score, 1.0))
+
+    score = (0.5 * orb_score) + (0.3 * hist_score) + (0.2 * diff_score)
+    return {
+        "score": float(score),
+        "orbScore": float(orb_score),
+        "histScore": float(hist_score),
+        "diffScore": float(diff_score),
+    }
 
 
 @app.errorhandler(Exception)
@@ -131,7 +170,7 @@ def verify():
 
     movement_1 = face_movement(faces[0], faces[1])
     movement_2 = face_movement(faces[1], faces[2])
-    if movement_1 < 18 and movement_2 < 18:
+    if movement_1 < 10 and movement_2 < 10:
         return jsonify(
             {
                 "verified": False,
@@ -140,13 +179,18 @@ def verify():
             }
         ), 400
 
-    blinks = [blink_detected(frame, face) for frame, face in zip(frames, faces)]
-    if not any(blinks):
+    blink_results = [blink_detected(frame, face) for frame, face in zip(frames, faces)]
+    blinks = [result[0] for result in blink_results]
+    eye_counts = [result[1] for result in blink_results]
+    eyes_open_detected = any(count >= 2 for count in eye_counts)
+    blink_state_detected = any(blinks)
+    if not blink_state_detected and not (min(eye_counts) <= 1 and max(eye_counts) >= 2):
         return jsonify(
             {
                 "verified": False,
                 "reason": "Blink during capture",
                 "blinks": blinks,
+                "eyeCounts": eye_counts,
             }
         ), 400
 
@@ -165,9 +209,10 @@ def verify():
     except Exception as exc:
         return jsonify({"verified": False, "reason": f"Face crop failed: {exc}"}), 400
 
-    score = compare_faces(reference_crop, captured_crop)
+    comparison = compare_faces(reference_crop, captured_crop)
+    score = comparison["score"]
 
-    if score < 0.35:
+    if score < 0.22:
         return jsonify(
             {
                 "verified": False,
@@ -175,6 +220,8 @@ def verify():
                 "score": score,
                 "blinks": blinks,
                 "movementScores": [movement_1, movement_2],
+                "eyeCounts": eye_counts,
+                "comparison": comparison,
             }
         ), 400
 
@@ -183,7 +230,10 @@ def verify():
             "verified": True,
             "score": score,
             "blinks": blinks,
+            "eyeCounts": eye_counts,
             "movementScores": [movement_1, movement_2],
+            "comparison": comparison,
+            "eyesOpenDetected": eyes_open_detected,
         }
     )
 
