@@ -1,22 +1,19 @@
 import path from "path";
-import { fileURLToPath } from "url";
 import { readFile } from "fs/promises";
 import { env } from "../config/env.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const projectRoot = path.resolve(__dirname, "../../../");
+const serviceRoot = process.cwd();
 
 function resolveReferencePath(student) {
   if (student?.referenceImagePath) {
-    return path.resolve(projectRoot, student.referenceImagePath);
+    return path.resolve(serviceRoot, student.referenceImagePath);
   }
 
   return null;
 }
 
 function buildFallbackReferencePath(regNo) {
-  return path.resolve(projectRoot, env.referenceImageDir, `${regNo}.jpg`);
+  return path.resolve(serviceRoot, env.referenceImageDir, `${regNo}.jpg`);
 }
 
 async function loadReferenceImageData(referenceImagePath) {

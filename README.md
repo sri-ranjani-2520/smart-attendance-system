@@ -115,6 +115,8 @@ Set these environment variables:
 - `QR_VALIDITY_SECONDS=60`
 - `REFERENCE_IMAGE_DIR=ref_imgs`
 
+When the backend is deployed with Render `Root Directory = server`, the reference images must be available inside `server/ref_imgs`.
+
 The QR code uses `APP_BASE_URL`, so this must point to the deployed student-facing frontend URL.
 
 ### 3. Static frontend
