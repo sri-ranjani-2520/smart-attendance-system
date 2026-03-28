@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Add Student</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <section class="panel">
+      <a class="back-link" href="/index.html">Home</a>
+      <p class="eyebrow">Add Student</p>
+      <h1>Register Student Sample Image</h1>
+      <p class="lead">Capture one clear front-facing image for the student and save it as the reference sample used during attendance verification.</p>
+
+      <form id="add-student-form" class="stack">
+        <label>
+          <span>Registration Number</span>
+          <input type="text" id="add-student-regno" placeholder="25BCE1542" required />
+        </label>
+        <label>
+          <span>Name</span>
+          <input type="text" id="add-student-name" placeholder="Optional student name" />
+        </label>
+      </form>
+
+      <div class="camera-box">
+        <video id="add-student-video" autoplay playsinline></video>
+        <canvas id="add-student-canvas" class="hidden"></canvas>
+      </div>
+
+      <div class="actions">
+        <button id="add-student-start-camera" class="button secondary" type="button">Start Camera</button>
+        <button id="add-student-capture" class="button" type="button">Capture Sample</button>
+        <button id="add-student-save" class="button" type="button">Save Student</button>
+      </div>
+
+      <p id="add-student-status" class="status"></p>
+      <div id="add-student-preview" class="preview-grid"></div>
+    </section>
+  </main>
+  <script src="/config.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
+

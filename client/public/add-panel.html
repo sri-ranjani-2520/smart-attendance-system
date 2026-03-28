@@ -2,57 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Add Panel</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <meta http-equiv="refresh" content="0; url=/add-student.html" />
+  <title>Add Student</title>
 </head>
-<body>
-  <main class="container">
-    <section class="panel">
-      <a class="back-link" href="/index.html">Home</a>
-      <p class="eyebrow">Add Panel</p>
-      <h1>Add Student Sample Images</h1>
-      <p class="lead">Use the Python registration tool to add or replace the sample image for a student registration number.</p>
-
-      <div class="stack">
-        <label>
-          <span>Run From Project Root</span>
-          <input type="text" value="cd smart_attendance" readonly />
-        </label>
-        <label>
-          <span>Command</span>
-          <input type="text" value="python tools/add_student_sample.py --reg-no 25BCE1542 --image C:\path\to\photo.jpg" readonly />
-        </label>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Argument</th>
-              <th>Purpose</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>--reg-no</code></td>
-              <td>Student registration number. The image is saved as this filename.</td>
-            </tr>
-            <tr>
-              <td><code>--image</code></td>
-              <td>Path to the student sample image you want to register.</td>
-            </tr>
-            <tr>
-              <td><code>--name</code></td>
-              <td>Optional student name for MongoDB record creation.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p class="small">The script copies the image into both `ref_imgs/` and `server/ref_imgs/` and can also insert or update the student record in MongoDB when `MONGODB_URI` is available.</p>
-      <p class="small">`student.html` is still used internally for QR-based student check-in, but it is no longer exposed as a homepage panel.</p>
-    </section>
-  </main>
-</body>
+<body></body>
 </html>

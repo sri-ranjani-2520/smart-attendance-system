@@ -327,6 +327,105 @@ function initAttendancePage() {
   loadAttendance();
 }
 
+function initAddStudentPage() {
+  const form = document.getElementById("add-student-form");
+  if (!form) {
+    return;
+  }
+
+  const regNoInput = document.getElementById("add-student-regno");
+  const nameInput = document.getElementById("add-student-name");
+  const video = document.getElementById("add-student-video");
+  const canvas = document.getElementById("add-student-canvas");
+  const startCameraButton = document.getElementById("add-student-start-camera");
+  const captureButton = document.getElementById("add-student-capture");
+  const saveButton = document.getElementById("add-student-save");
+  const status = document.getElementById("add-student-status");
+  const preview = document.getElementById("add-student-preview");
+
+  let capturedImage = "";
+
+  function renderPreview() {
+    preview.innerHTML = capturedImage
+      ? `<div class="preview-card"><img src="${capturedImage}" alt="Student sample" /><p class="small">Captured sample image</p></div>`
+      : "";
+  }
+
+  function captureStudentSample() {
+    const maxWidth = 720;
+    const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth));
+    const targetWidth = Math.max(360, Math.round((video.videoWidth || 720) * scale));
+    const targetHeight = Math.max(270, Math.round((video.videoHeight || 540) * scale));
+
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const context = canvas.getContext("2d");
+    context.drawImage(video, 0, 0, targetWidth, targetHeight);
+    return canvas.toDataURL("image/jpeg", 0.9);
+  }
+
+  startCameraButton.addEventListener("click", async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          facingMode: "user"
+        },
+        audio: false
+      });
+      video.srcObject = stream;
+      setStatus(status, "Camera started. Capture one clear front-facing image.");
+    } catch (error) {
+      setStatus(status, `Camera error: ${error.message}`, "error");
+    }
+  });
+
+  captureButton.addEventListener("click", () => {
+    if (!video.srcObject) {
+      setStatus(status, "Start the camera first.", "error");
+      return;
+    }
+
+    capturedImage = captureStudentSample();
+    renderPreview();
+    setStatus(status, "Sample image captured. Save student when ready.", "success");
+  });
+
+  saveButton.addEventListener("click", async () => {
+    if (!regNoInput.value.trim()) {
+      setStatus(status, "Enter registration number.", "error");
+      return;
+    }
+
+    if (!capturedImage) {
+      setStatus(status, "Capture a sample image first.", "error");
+      return;
+    }
+
+    setStatus(status, "Saving student sample...");
+
+    try {
+      const data = await requestJson("/api/admin/students/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          regNo: regNoInput.value.trim(),
+          name: nameInput.value.trim(),
+          image: capturedImage
+        })
+      });
+
+      setStatus(status, data.message, "success");
+    } catch (error) {
+      setStatus(status, error.message, "error");
+    }
+  });
+}
+
 initTeacherPage();
 initStudentPage();
 initAttendancePage();
+initAddStudentPage();
