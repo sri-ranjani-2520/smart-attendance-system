@@ -143,6 +143,19 @@ function initStudentPage() {
       .join("");
   }
 
+  function captureFrameAsJpeg() {
+    const maxWidth = 640;
+    const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth));
+    const targetWidth = Math.max(320, Math.round((video.videoWidth || 640) * scale));
+    const targetHeight = Math.max(240, Math.round((video.videoHeight || 480) * scale));
+
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const context = canvas.getContext("2d");
+    context.drawImage(video, 0, 0, targetWidth, targetHeight);
+    return canvas.toDataURL("image/jpeg", 0.82);
+  }
+
   startCameraButton.addEventListener("click", async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -171,11 +184,7 @@ function initStudentPage() {
       return;
     }
 
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-    const context = canvas.getContext("2d");
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    capturedImages.push(canvas.toDataURL("image/jpeg", 0.92));
+    capturedImages.push(captureFrameAsJpeg());
     refreshPreview();
 
     if (capturedImages.length < 3) {

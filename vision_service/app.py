@@ -7,6 +7,7 @@ from flask import Flask, jsonify, request
 
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
 
 FACE_CASCADE = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
@@ -30,6 +31,9 @@ def decode_image(data_url):
 
 
 def detect_primary_face(image):
+    if image is None or image.size == 0:
+        return None
+
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     faces = FACE_CASCADE.detectMultiScale(
         gray,
@@ -71,6 +75,8 @@ def blink_detected(image, face):
 def crop_face(image, face):
     x, y, w, h = face
     cropped = image[y : y + h, x : x + w]
+    if cropped is None or cropped.size == 0:
+        raise ValueError("Invalid face crop")
     return cv2.resize(cropped, (200, 200))
 
 
@@ -90,6 +96,11 @@ def compare_faces(reference_image, captured_image):
     good_matches = [match for match in matches if match.distance < 55]
     score = min(len(good_matches) / 40.0, 1.0)
     return float(score)
+
+
+@app.errorhandler(Exception)
+def handle_exception(exc):
+    return jsonify({"verified": False, "reason": f"Vision service internal error: {exc}"}), 500
 
 
 @app.post("/verify")
@@ -148,8 +159,12 @@ def verify():
             }
         ), 400
 
-    reference_crop = crop_face(reference_image, reference_face)
-    captured_crop = crop_face(frames[2], faces[2])
+    try:
+        reference_crop = crop_face(reference_image, reference_face)
+        captured_crop = crop_face(frames[2], faces[2])
+    except Exception as exc:
+        return jsonify({"verified": False, "reason": f"Face crop failed: {exc}"}), 400
+
     score = compare_faces(reference_crop, captured_crop)
 
     if score < 0.35:

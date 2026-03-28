@@ -41,10 +41,18 @@ export async function verifyStudentImages({ regNo, images, student }) {
   });
 
   if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw Object.assign(new Error(data?.reason || "Vision service request failed"), {
+    const rawText = await response.text();
+    let data = null;
+
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+
+    throw Object.assign(new Error(data?.reason || rawText || "Vision service request failed"), {
       statusCode: response.status,
-      details: data
+      details: data || { raw: rawText || null }
     });
   }
 
