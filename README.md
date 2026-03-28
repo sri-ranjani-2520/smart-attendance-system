@@ -5,6 +5,7 @@ This folder contains a scalable hybrid version of your attendance system:
 - `server/`: Node.js + Express API + MongoDB
 - `client/public/`: JavaScript frontend for teacher and student flows
 - `vision_service/`: Python + OpenCV image analysis service
+- `tools/`: Python utilities such as student sample image registration
 
 ## Architecture
 
@@ -70,6 +71,22 @@ ref_imgs/25BCE1542.jpg
 ```
 
 Create student documents in MongoDB with matching `regNo` values. If a student document is missing, the API can still fall back to `REFERENCE_IMAGE_DIR/<regNo>.jpg`.
+
+## Add Panel workflow
+
+The homepage now exposes `Add Panel` instead of a direct student panel link. Use the Python registration tool to add sample images:
+
+```powershell
+cd smart_attendance
+python tools/add_student_sample.py --reg-no 25BCE1542 --image C:\path\to\photo.jpg --name "Student Name"
+```
+
+This copies the image into both:
+
+- `ref_imgs/`
+- `server/ref_imgs/`
+
+If `pymongo` is available and `MONGODB_URI` exists in `.env`, it will also upsert the student record in MongoDB.
 
 ## What is scaffolded now
 
