@@ -72,21 +72,30 @@ ref_imgs/25BCE1542.jpg
 
 Create student documents in MongoDB with matching `regNo` values. If a student document is missing, the API can still fall back to `REFERENCE_IMAGE_DIR/<regNo>.jpg`.
 
-## Add Panel workflow
+## Student Image Import
 
-The homepage now exposes `Add Panel` instead of a direct student panel link. Use the Python registration tool to add sample images:
+Student sample images should now be added offline through the tools folder instead of through the UI.
+
+Import images from an external folder like this:
 
 ```powershell
 cd smart_attendance
-python tools/add_student_sample.py --reg-no 25BCE1542 --image C:\path\to\photo.jpg --name "Student Name"
+python tools/import_student_images.py --source-dir C:\path\to\external\images
 ```
 
-This copies the image into both:
+Rules:
 
-- `ref_imgs/`
-- `server/ref_imgs/`
+- each image filename should be the student's registration number
+- supported formats: `.jpg`, `.jpeg`, `.png`, `.webp`
+- imported images are copied into:
+  - `ref_imgs/`
+  - `server/ref_imgs/`
 
-If `pymongo` is available and `MONGODB_URI` exists in `.env`, it will also upsert the student record in MongoDB.
+To replace existing images:
+
+```powershell
+python tools/import_student_images.py --source-dir C:\path\to\external\images --overwrite
+```
 
 ## What is scaffolded now
 

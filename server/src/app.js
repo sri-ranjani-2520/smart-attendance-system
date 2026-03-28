@@ -5,7 +5,6 @@ import express from "express";
 import morgan from "morgan";
 import attendanceRoutes from "./routes/attendanceRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
-import studentAdminRoutes from "./routes/studentAdminRoutes.js";
 import studentRoutes from "./routes/studentRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -23,7 +22,6 @@ export function createApp() {
 
   app.use("/api/health", healthRoutes);
   app.use("/api/attendance", attendanceRoutes);
-  app.use("/api/admin/students", studentAdminRoutes);
   app.use("/api/teacher", teacherRoutes);
   app.use("/api/student", studentRoutes);
 
