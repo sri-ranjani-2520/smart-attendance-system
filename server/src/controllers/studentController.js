@@ -28,10 +28,12 @@ export async function validateQr(req, res, next) {
       return res.status(404).json({ error: "QR session not found or expired" });
     }
 
-    const currentInterval = Math.floor(Date.now() / 1000 / env.qrIntervalSeconds);
     const scannedInterval = parseScannedInterval(token);
+    const tokenAgeSeconds = scannedInterval === null
+      ? Number.POSITIVE_INFINITY
+      : Math.floor(Date.now() / 1000) - (scannedInterval * env.qrIntervalSeconds);
 
-    if (scannedInterval === null || currentInterval - scannedInterval > env.maxIntervalDrift) {
+    if (scannedInterval === null || tokenAgeSeconds > env.qrValiditySeconds) {
       return res.status(400).json({ error: "QR expired" });
     }
 
@@ -68,9 +70,11 @@ export async function submitAttendance(req, res, next) {
       return res.status(400).json({ error: "QR session not found or expired" });
     }
 
-    const currentInterval = Math.floor(Date.now() / 1000 / env.qrIntervalSeconds);
     const scannedInterval = parseScannedInterval(token);
-    if (scannedInterval === null || currentInterval - scannedInterval > env.maxIntervalDrift) {
+    const tokenAgeSeconds = scannedInterval === null
+      ? Number.POSITIVE_INFINITY
+      : Math.floor(Date.now() / 1000) - (scannedInterval * env.qrIntervalSeconds);
+    if (scannedInterval === null || tokenAgeSeconds > env.qrValiditySeconds) {
       return res.status(400).json({ error: "QR expired" });
     }
 
@@ -129,4 +133,3 @@ export async function submitAttendance(req, res, next) {
     return next(error);
   }
 }
-

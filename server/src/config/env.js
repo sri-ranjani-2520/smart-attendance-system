@@ -15,8 +15,8 @@ export const env = {
   mongoUri: process.env.MONGODB_URI || "",
   clientUrl: process.env.CLIENT_URL || "http://localhost:5000",
   visionServiceUrl: process.env.VISION_SERVICE_URL || "http://127.0.0.1:8000",
-  qrIntervalSeconds: Number(process.env.QR_INTERVAL_SECONDS || 3),
-  maxIntervalDrift: Number(process.env.MAX_INTERVAL_DRIFT || 5),
+  qrIntervalSeconds: Number(process.env.QR_INTERVAL_SECONDS || 5),
+  qrValiditySeconds: Number(process.env.QR_VALIDITY_SECONDS || 60),
   appBaseUrl: process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:5000",
   referenceImageDir: process.env.REFERENCE_IMAGE_DIR || "../ref_imgs"
 };

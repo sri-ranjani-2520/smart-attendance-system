@@ -17,7 +17,7 @@ export async function createQrSession(req, res, next) {
 
     const intervalNumber = Math.floor(Date.now() / 1000 / env.qrIntervalSeconds);
     const token = `QR_${intervalNumber}`;
-    const expiresAt = new Date((intervalNumber + env.maxIntervalDrift) * env.qrIntervalSeconds * 1000);
+    const expiresAt = new Date(Date.now() + env.qrValiditySeconds * 1000);
 
     await QrSession.findOneAndUpdate(
       { token },
@@ -49,4 +49,3 @@ export async function createQrSession(req, res, next) {
     return next(error);
   }
 }
-
