@@ -5,17 +5,18 @@ import { env } from "../config/env.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const projectRoot = path.resolve(__dirname, "../../../");
 
 function resolveReferencePath(student) {
   if (student?.referenceImagePath) {
-    return path.resolve(__dirname, "../../", student.referenceImagePath);
+    return path.resolve(projectRoot, student.referenceImagePath);
   }
 
   return null;
 }
 
 function buildFallbackReferencePath(regNo) {
-  return path.resolve(__dirname, "../../", env.referenceImageDir, `${regNo}.jpg`);
+  return path.resolve(projectRoot, env.referenceImageDir, `${regNo}.jpg`);
 }
 
 async function loadReferenceImageData(referenceImagePath) {

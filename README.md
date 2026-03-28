@@ -111,9 +111,9 @@ Set these environment variables:
 - `MONGODB_URI`
 - `VISION_SERVICE_URL=https://<your-python-service>.onrender.com`
 - `APP_BASE_URL=https://<your-static-frontend>.onrender.com`
-- `QR_INTERVAL_SECONDS=5`
+- `QR_INTERVAL_SECONDS=3`
 - `QR_VALIDITY_SECONDS=60`
-- `REFERENCE_IMAGE_DIR=../../ref_imgs`
+- `REFERENCE_IMAGE_DIR=ref_imgs`
 
 The QR code uses `APP_BASE_URL`, so this must point to the deployed student-facing frontend URL.
 
