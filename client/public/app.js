@@ -1,5 +1,6 @@
 const slots = ["A1", "A2", "B1", "B2", "C1", "C2", "D1", "D2", "E1", "E2", "F1", "F2", "G1", "G2"];
 const apiBaseUrl = (window.APP_CONFIG?.API_BASE_URL || "").replace(/\/$/, "");
+const qrRefreshMs = Number(window.APP_CONFIG?.QR_REFRESH_SECONDS || 5) * 1000;
 
 function withApiBase(url) {
   if (!url.startsWith("/")) {
@@ -42,12 +43,12 @@ function initTeacherPage() {
   const qrImage = document.getElementById("qr-image");
   const studentUrl = document.getElementById("student-url");
   const expiry = document.getElementById("expiry");
+  let refreshTimer = null;
 
   dateInput.value = new Date().toISOString().slice(0, 10);
   slotSelect.innerHTML = slots.map((slot) => `<option value="${slot}">${slot}</option>`).join("");
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  async function generateQr() {
     setStatus(status, "Generating QR session...");
 
     try {
@@ -67,10 +68,33 @@ function initTeacherPage() {
       expiry.textContent = `Expires at: ${new Date(data.expiresAt).toLocaleString()}`;
       qrSection.classList.remove("hidden");
       setStatus(status, "QR ready. Students can scan it now.", "success");
+
+      if (refreshTimer) {
+        window.clearTimeout(refreshTimer);
+      }
+
+      refreshTimer = window.setTimeout(() => {
+        generateQr();
+      }, qrRefreshMs);
     } catch (error) {
       setStatus(status, error.message, "error");
     }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await generateQr();
   });
+
+  dateInput.addEventListener("change", () => {
+    form.requestSubmit();
+  });
+
+  slotSelect.addEventListener("change", () => {
+    form.requestSubmit();
+  });
+
+  form.requestSubmit();
 }
 
 function initStudentPage() {

@@ -97,26 +97,19 @@ def verify():
     payload = request.get_json(force=True)
 
     reg_no = payload.get("regNo", "").strip().upper()
-    reference_image_path = payload.get("referenceImagePath", "")
+    reference_image_data = payload.get("referenceImageData", "")
     image_payloads = payload.get("images", [])
 
-    if not reg_no or not reference_image_path or len(image_payloads) != 3:
+    if not reg_no or not reference_image_data or len(image_payloads) != 3:
         return jsonify(
             {
                 "verified": False,
-                "reason": "regNo, referenceImagePath and 3 images are required",
+                "reason": "regNo, referenceImageData and 3 images are required",
             }
         ), 400
 
-    if not os.path.exists(reference_image_path):
-        return jsonify(
-            {
-                "verified": False,
-                "reason": f"Student reference image not found for {reg_no}",
-            }
-        ), 404
-
     try:
+        reference_image = decode_image(reference_image_data)
         frames = [decode_image(image_data) for image_data in image_payloads]
     except Exception as exc:
         return jsonify({"verified": False, "reason": f"Image decode failed: {exc}"}), 400
@@ -146,7 +139,6 @@ def verify():
             }
         ), 400
 
-    reference_image = cv2.imread(reference_image_path)
     reference_face = detect_primary_face(reference_image) if reference_image is not None else None
     if reference_face is None:
         return jsonify(

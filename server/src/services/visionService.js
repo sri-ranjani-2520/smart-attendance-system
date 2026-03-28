@@ -1,5 +1,6 @@
 import path from "path";
 import { fileURLToPath } from "url";
+import { readFile } from "fs/promises";
 import { env } from "../config/env.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -17,8 +18,14 @@ function buildFallbackReferencePath(regNo) {
   return path.resolve(__dirname, "../../", env.referenceImageDir, `${regNo}.jpg`);
 }
 
+async function loadReferenceImageData(referenceImagePath) {
+  const fileBuffer = await readFile(referenceImagePath);
+  return `data:image/jpeg;base64,${fileBuffer.toString("base64")}`;
+}
+
 export async function verifyStudentImages({ regNo, images, student }) {
   const referenceImagePath = resolveReferencePath(student) || buildFallbackReferencePath(regNo);
+  const referenceImageData = await loadReferenceImageData(referenceImagePath);
   const baseUrl = env.visionServiceUrl.startsWith("http")
     ? env.visionServiceUrl
     : `http://${env.visionServiceUrl}`;
@@ -30,7 +37,7 @@ export async function verifyStudentImages({ regNo, images, student }) {
     },
     body: JSON.stringify({
       regNo,
-      referenceImagePath,
+      referenceImageData,
       images
     })
   });
