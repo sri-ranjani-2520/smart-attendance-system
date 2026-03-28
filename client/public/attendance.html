@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attendance Records</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <section class="panel">
+      <a class="back-link" href="/index.html">Home</a>
+      <p class="eyebrow">Attendance</p>
+      <h1>Attendance Records</h1>
+
+      <form id="attendance-filter-form" class="stack">
+        <label>
+          <span>Date</span>
+          <input type="date" id="attendance-date" />
+        </label>
+        <label>
+          <span>Slot</span>
+          <select id="attendance-slot">
+            <option value="">All slots</option>
+          </select>
+        </label>
+        <label>
+          <span>Registration Number</span>
+          <input type="text" id="attendance-regno" placeholder="25BEC1417" />
+        </label>
+        <div class="actions">
+          <button type="submit" class="button">Load Records</button>
+          <button type="button" id="export-attendance" class="button secondary">Export CSV</button>
+        </div>
+      </form>
+
+      <p id="attendance-status" class="status"></p>
+      <div id="attendance-table-wrap" class="table-wrap"></div>
+    </section>
+  </main>
+  <script src="/config.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

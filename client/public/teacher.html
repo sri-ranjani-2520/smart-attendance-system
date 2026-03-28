@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Panel</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <section class="panel">
+      <a class="back-link" href="/index.html">Home</a>
+      <p class="eyebrow">Teacher</p>
+      <h1>Create Attendance QR</h1>
+      <form id="teacher-form" class="stack">
+        <label>
+          <span>Date</span>
+          <input type="date" id="date" required />
+        </label>
+        <label>
+          <span>Slot</span>
+          <select id="slot" required></select>
+        </label>
+        <button type="submit" class="button">Generate QR</button>
+      </form>
+
+      <section id="qr-section" class="result hidden">
+        <img id="qr-image" alt="Attendance QR code" />
+        <p id="student-url" class="small"></p>
+        <p id="expiry" class="small"></p>
+      </section>
+
+      <p id="teacher-status" class="status"></p>
+    </section>
+  </main>
+  <script src="/config.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

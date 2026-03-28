@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Check-In</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <section class="panel">
+      <a class="back-link" href="/index.html">Home</a>
+      <p class="eyebrow">Student</p>
+      <h1>Attendance Check-In</h1>
+      <div id="student-meta" class="small"></div>
+      <p id="student-status" class="status"></p>
+
+      <form id="student-form" class="stack">
+        <label>
+          <span>Registration Number</span>
+          <input type="text" id="regNo" placeholder="25BEC1417" required />
+        </label>
+      </form>
+
+      <div class="camera-box">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="capture-canvas" class="hidden"></canvas>
+      </div>
+
+      <div class="actions">
+        <button id="start-camera" class="button secondary" type="button">Start Camera</button>
+        <button id="capture-image" class="button" type="button">Capture Image</button>
+        <button id="submit-attendance" class="button" type="button">Verify Attendance</button>
+      </div>
+
+      <div id="capture-count" class="small">Captured: 0 / 3</div>
+      <div id="preview-list" class="preview-grid"></div>
+    </section>
+  </main>
+  <script src="/config.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: smart-attendance-api
+    runtime: node
+    rootDir: smart_attendance/server
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: MONGODB_URI
+        sync: false
+      - key: VISION_SERVICE_URL
+        fromService:
+          type: web
+          name: smart-attendance-vision
+          property: hostport
+      - key: QR_INTERVAL_SECONDS
+        value: 3
+      - key: MAX_INTERVAL_DRIFT
+        value: 5
+      - key: REFERENCE_IMAGE_DIR
+        value: ../../ref_imgs
+
+  - type: web
+    name: smart-attendance-vision
+    runtime: python
+    rootDir: smart_attendance/vision_service
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    plan: free
