@@ -8,7 +8,9 @@ const RETRYABLE_FETCH_ERRORS = [
   "fetch failed",
   "socket",
   "econnreset",
-  "und_err"
+  "und_err",
+  "timeout",
+  "aborterror"
 ];
 
 function resolveReferencePath(student) {
@@ -46,7 +48,7 @@ async function postVerificationRequest(baseUrl, payload) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(25000)
+    signal: AbortSignal.timeout(env.visionRequestTimeoutMs)
   });
 }
 
@@ -71,9 +73,9 @@ export async function verifyStudentImages({ regNo, images, student }) {
       try {
         response = await postVerificationRequest(baseUrl, payload);
       } catch {
-        throw Object.assign(new Error("Verification service is temporarily unavailable. Please try again in a few seconds."), {
-          statusCode: 503,
-          details: { reason: "vision_service_unavailable" }
+        throw Object.assign(new Error("Verification is taking too long right now. Please wait a few seconds and try again."), {
+          statusCode: 504,
+          details: { reason: "vision_service_timeout" }
         });
       }
     } else {
