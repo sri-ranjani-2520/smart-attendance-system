@@ -1,10 +1,27 @@
 import { Attendance } from "../models/Attendance.js";
 import { QrSession } from "../models/QrSession.js";
 import { Student } from "../models/Student.js";
+import path from "path";
+import { access } from "fs/promises";
 import { SLOTS } from "../utils/constants.js";
 import { env } from "../config/env.js";
 import { verifyStudentImages } from "../services/visionService.js";
 import { parseScannedInterval } from "../utils/qr.js";
+
+const serviceRoot = process.cwd();
+
+function buildReferenceImagePath(regNo) {
+  return path.resolve(serviceRoot, env.referenceImageDir, `${regNo}.jpg`);
+}
+
+async function hasRegisteredReferenceImage(regNo) {
+  try {
+    await access(buildReferenceImagePath(regNo));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export async function validateQr(req, res, next) {
   try {
@@ -80,9 +97,10 @@ export async function submitAttendance(req, res, next) {
       return res.status(409).json({ error: "Attendance already marked for this student, date and slot" });
     }
 
-    const student = await Student.findOne({ regNo: normalizedRegNo, active: true }).lean();
-    if (!student) {
-      return res.status(403).json({ error: "Only approved active students can mark attendance" });
+    const student = await Student.findOne({ regNo: normalizedRegNo }).lean();
+    const isActiveStudent = Boolean(student?.active) || await hasRegisteredReferenceImage(normalizedRegNo);
+    if (!isActiveStudent) {
+      return res.status(403).json({ error: "Only registered active members can mark attendance" });
     }
 
     let verification;
