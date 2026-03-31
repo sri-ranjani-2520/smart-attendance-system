@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import os
 
 import cv2
@@ -8,6 +9,8 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
+MAX_IMAGE_DIMENSION = 960
+REFERENCE_FACE_CACHE = {}
 
 FACE_CASCADE = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
@@ -24,6 +27,17 @@ def preprocess_gray(image):
     return clahe.apply(gray)
 
 
+def resize_if_needed(image, max_dimension=MAX_IMAGE_DIMENSION):
+    height, width = image.shape[:2]
+    longest_side = max(height, width)
+    if longest_side <= max_dimension:
+        return image
+
+    scale = max_dimension / float(longest_side)
+    new_size = (max(1, int(width * scale)), max(1, int(height * scale)))
+    return cv2.resize(image, new_size, interpolation=cv2.INTER_AREA)
+
+
 def decode_image(data_url):
     if "," not in data_url:
         raise ValueError("Invalid base64 image")
@@ -34,14 +48,13 @@ def decode_image(data_url):
     frame = cv2.imdecode(image, cv2.IMREAD_COLOR)
     if frame is None:
         raise ValueError("Unable to decode image")
-    return frame
+    return resize_if_needed(frame)
 
 
-def detect_primary_face(image):
-    if image is None or image.size == 0:
+def detect_primary_face_from_gray(gray):
+    if gray is None or gray.size == 0:
         return None
 
-    gray = preprocess_gray(image)
     detection_settings = [
         {"scaleFactor": 1.12, "minNeighbors": 5, "minSize": (80, 80)},
         {"scaleFactor": 1.08, "minNeighbors": 4, "minSize": (72, 72)},
@@ -61,6 +74,12 @@ def detect_primary_face(image):
     return faces[0]
 
 
+def detect_primary_face(image):
+    if image is None or image.size == 0:
+        return None
+    return detect_primary_face_from_gray(preprocess_gray(image))
+
+
 def face_center(face):
     x, y, w, h = face
     return (x + w / 2.0, y + h / 2.0)
@@ -72,9 +91,8 @@ def face_movement(face_a, face_b):
     return float(np.linalg.norm(np.array(center_a) - np.array(center_b)))
 
 
-def blink_detected(image, face):
+def blink_detected_from_gray(gray, face):
     x, y, w, h = face
-    gray = preprocess_gray(image)
     upper_face_height = max(h // 2, 1)
     roi = gray[y : y + upper_face_height, x : x + w]
     eyes = EYE_CASCADE.detectMultiScale(
@@ -91,14 +109,36 @@ def crop_face(image, face):
     cropped = image[y : y + h, x : x + w]
     if cropped is None or cropped.size == 0:
         raise ValueError("Invalid face crop")
-    return cv2.resize(cropped, (200, 200))
+    return cv2.resize(cropped, (160, 160), interpolation=cv2.INTER_AREA)
+
+
+def get_cached_reference_crop(reg_no, reference_image_data):
+    cache_key = f"{reg_no}:{hashlib.sha1(reference_image_data.encode('utf-8')).hexdigest()[:16]}"
+    cached_crop = REFERENCE_FACE_CACHE.get(cache_key)
+    if cached_crop is not None:
+        return cached_crop
+
+    reference_image = decode_image(reference_image_data)
+    reference_gray = preprocess_gray(reference_image)
+    reference_face = detect_primary_face_from_gray(reference_gray)
+    if reference_face is None:
+        raise ValueError("Reference image does not contain a clear face")
+
+    reference_crop = crop_face(reference_image, reference_face)
+    REFERENCE_FACE_CACHE[cache_key] = reference_crop
+
+    if len(REFERENCE_FACE_CACHE) > 128:
+        oldest_key = next(iter(REFERENCE_FACE_CACHE))
+        REFERENCE_FACE_CACHE.pop(oldest_key, None)
+
+    return reference_crop
 
 
 def compare_faces(reference_image, captured_image):
     reference_gray = preprocess_gray(reference_image)
     captured_gray = preprocess_gray(captured_image)
 
-    orb = cv2.ORB_create(1500)
+    orb = cv2.ORB_create(900)
     kp1, des1 = orb.detectAndCompute(reference_gray, None)
     kp2, des2 = orb.detectAndCompute(captured_gray, None)
     if des1 is None or des2 is None:
@@ -159,12 +199,12 @@ def verify():
         ), 400
 
     try:
-        reference_image = decode_image(reference_image_data)
         frames = [decode_image(image_data) for image_data in image_payloads]
     except Exception as exc:
         return jsonify({"verified": False, "reason": f"Image decode failed: {exc}"}), 400
 
-    faces = [detect_primary_face(frame) for frame in frames]
+    frame_grays = [preprocess_gray(frame) for frame in frames]
+    faces = [detect_primary_face_from_gray(gray) for gray in frame_grays]
     if any(face is None for face in faces):
         return jsonify({"verified": False, "reason": "No face detected in one or more images"}), 400
 
@@ -179,7 +219,7 @@ def verify():
             }
         ), 400
 
-    blink_results = [blink_detected(frame, face) for frame, face in zip(frames, faces)]
+    blink_results = [blink_detected_from_gray(gray, face) for gray, face in zip(frame_grays, faces)]
     blinks = [result[0] for result in blink_results]
     eye_counts = [result[1] for result in blink_results]
     eyes_open_detected = any(count >= 2 for count in eye_counts)
@@ -194,17 +234,8 @@ def verify():
             }
         ), 400
 
-    reference_face = detect_primary_face(reference_image) if reference_image is not None else None
-    if reference_face is None:
-        return jsonify(
-            {
-                "verified": False,
-                "reason": "Reference image does not contain a clear face",
-            }
-        ), 400
-
     try:
-        reference_crop = crop_face(reference_image, reference_face)
+        reference_crop = get_cached_reference_crop(reg_no, reference_image_data)
         captured_crop = crop_face(frames[2], faces[2])
     except Exception as exc:
         return jsonify({"verified": False, "reason": f"Face crop failed: {exc}"}), 400
