@@ -3,6 +3,13 @@ import { readFile } from "fs/promises";
 import { env } from "../config/env.js";
 
 const serviceRoot = process.cwd();
+const RETRYABLE_FETCH_ERRORS = [
+  "terminated",
+  "fetch failed",
+  "socket",
+  "econnreset",
+  "und_err"
+];
 
 function resolveReferencePath(student) {
   if (student?.referenceImagePath) {
@@ -21,24 +28,61 @@ async function loadReferenceImageData(referenceImagePath) {
   return `data:image/jpeg;base64,${fileBuffer.toString("base64")}`;
 }
 
+function isRetryableFetchError(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return RETRYABLE_FETCH_ERRORS.some((pattern) => message.includes(pattern));
+}
+
+async function delay(ms) {
+  await new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function postVerificationRequest(baseUrl, payload) {
+  return fetch(`${baseUrl}/verify`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(25000)
+  });
+}
+
 export async function verifyStudentImages({ regNo, images, student }) {
   const referenceImagePath = resolveReferencePath(student) || buildFallbackReferencePath(regNo);
   const referenceImageData = await loadReferenceImageData(referenceImagePath);
   const baseUrl = env.visionServiceUrl.startsWith("http")
     ? env.visionServiceUrl
     : `http://${env.visionServiceUrl}`;
+  const payload = {
+    regNo,
+    referenceImageData,
+    images
+  };
+  let response;
 
-  const response = await fetch(`${baseUrl}/verify`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      regNo,
-      referenceImageData,
-      images
-    })
-  });
+  try {
+    response = await postVerificationRequest(baseUrl, payload);
+  } catch (error) {
+    if (isRetryableFetchError(error)) {
+      await delay(1200);
+      try {
+        response = await postVerificationRequest(baseUrl, payload);
+      } catch {
+        throw Object.assign(new Error("Verification service is temporarily unavailable. Please try again in a few seconds."), {
+          statusCode: 503,
+          details: { reason: "vision_service_unavailable" }
+        });
+      }
+    } else {
+      throw Object.assign(new Error("Verification service is temporarily unavailable. Please try again in a few seconds."), {
+        statusCode: 503,
+        details: { reason: "vision_service_unavailable" }
+      });
+    }
+  }
 
   if (!response.ok) {
     const rawText = await response.text();

@@ -37,7 +37,7 @@ function normalizeErrorMessage(message) {
   }
 
   if (lower.includes("terminated")) {
-    return "Connection was interrupted. Please scan the latest QR and try again.";
+    return "Verification service is temporarily unavailable. Please try again in a few seconds.";
   }
 
   return text;
