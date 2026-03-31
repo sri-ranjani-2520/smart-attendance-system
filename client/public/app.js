@@ -3,6 +3,11 @@ const apiBaseUrl = (window.APP_CONFIG?.API_BASE_URL || "").replace(/\/$/, "");
 const qrRefreshSeconds = Number(window.APP_CONFIG?.QR_REFRESH_SECONDS || 5);
 const qrRefreshMs = qrRefreshSeconds * 1000;
 
+function getLocalDateValue(date = new Date()) {
+  const timezoneOffsetMs = date.getTimezoneOffset() * 60 * 1000;
+  return new Date(date.getTime() - timezoneOffsetMs).toISOString().slice(0, 10);
+}
+
 function withApiBase(url) {
   if (!url.startsWith("/")) {
     return url;
@@ -71,7 +76,7 @@ function initTeacherPage() {
   let currentToken = "";
   let isLoadingSessions = false;
 
-  dateInput.value = new Date().toISOString().slice(0, 10);
+  dateInput.value = getLocalDateValue();
   slotSelect.innerHTML = slots.map((slot) => `<option value="${slot}">${slot}</option>`).join("");
 
   function clearRotationTimer() {
@@ -138,7 +143,7 @@ function initTeacherPage() {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          date: dateInput.value,
+          date: dateInput.value || getLocalDateValue(),
           slot: slotSelect.value
         })
       });
@@ -366,7 +371,11 @@ function initAttendancePage() {
   const tableWrap = document.getElementById("attendance-table-wrap");
   const exportButton = document.getElementById("export-attendance");
 
+  const dateInput = document.getElementById("attendance-date");
   slotSelect.innerHTML += slots.map((slot) => `<option value="${slot}">${slot}</option>`).join("");
+  if (dateInput && !dateInput.value) {
+    dateInput.value = getLocalDateValue();
+  }
 
   async function loadAttendance() {
     setStatus(status, "Loading attendance records...");
