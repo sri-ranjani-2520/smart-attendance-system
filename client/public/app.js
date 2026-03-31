@@ -1,6 +1,7 @@
 const slots = ["A1", "A2", "B1", "B2", "C1", "C2", "D1", "D2", "E1", "E2", "F1", "F2", "G1", "G2"];
 const apiBaseUrl = (window.APP_CONFIG?.API_BASE_URL || "").replace(/\/$/, "");
-const qrRefreshMs = Number(window.APP_CONFIG?.QR_REFRESH_SECONDS || 5) * 1000;
+const qrRefreshSeconds = Number(window.APP_CONFIG?.QR_REFRESH_SECONDS || 5);
+const qrRefreshMs = qrRefreshSeconds * 1000;
 
 function withApiBase(url) {
   if (!url.startsWith("/")) {
@@ -19,15 +20,37 @@ function setStatus(element, message, type = "") {
   element.className = `status ${type}`.trim();
 }
 
-async function requestJson(url, options = {}) {
-  const response = await fetch(withApiBase(url), options);
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(data.error || "Request failed");
+function normalizeErrorMessage(message) {
+  const text = String(message || "").trim();
+  if (!text) {
+    return "Request failed. Please try again.";
   }
 
-  return data;
+  const lower = text.toLowerCase();
+  if (lower.includes("too many requests")) {
+    return "Service is busy right now. Please wait a few seconds and try again.";
+  }
+
+  if (lower.includes("terminated")) {
+    return "Connection was interrupted. Please scan the latest QR and try again.";
+  }
+
+  return text;
+}
+
+async function requestJson(url, options = {}) {
+  try {
+    const response = await fetch(withApiBase(url), options);
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(normalizeErrorMessage(data.error || `Request failed (${response.status})`));
+    }
+
+    return data;
+  } catch (error) {
+    throw new Error(normalizeErrorMessage(error?.message));
+  }
 }
 
 function initTeacherPage() {
@@ -43,12 +66,69 @@ function initTeacherPage() {
   const qrImage = document.getElementById("qr-image");
   const studentUrl = document.getElementById("student-url");
   const expiry = document.getElementById("expiry");
-  let refreshTimer = null;
+  let rotationTimer = null;
+  let qrSessions = [];
+  let currentToken = "";
+  let isLoadingSessions = false;
 
   dateInput.value = new Date().toISOString().slice(0, 10);
   slotSelect.innerHTML = slots.map((slot) => `<option value="${slot}">${slot}</option>`).join("");
 
+  function clearRotationTimer() {
+    if (rotationTimer) {
+      window.clearTimeout(rotationTimer);
+      rotationTimer = null;
+    }
+  }
+
+  function scheduleNextRotation() {
+    clearRotationTimer();
+    const intervalProgressMs = Date.now() % qrRefreshMs;
+    const delay = Math.max(250, qrRefreshMs - intervalProgressMs + 50);
+    rotationTimer = window.setTimeout(() => {
+      renderActiveQr();
+    }, delay);
+  }
+
+  function renderActiveQr() {
+    if (!qrSessions.length) {
+      return;
+    }
+
+    const currentIntervalNumber = Math.floor(Date.now() / 1000 / qrRefreshSeconds);
+    const activeSession = qrSessions.find((session) => session.intervalNumber === currentIntervalNumber)
+      || qrSessions.find((session) => new Date(session.expiresAt).getTime() > Date.now());
+
+    if (!activeSession) {
+      setStatus(status, "Preparing the next QR...", "error");
+      return;
+    }
+
+    if (currentToken !== activeSession.token) {
+      currentToken = activeSession.token;
+      qrImage.src = activeSession.qrDataUrl;
+      studentUrl.textContent = activeSession.studentUrl;
+      expiry.textContent = `Expires at: ${new Date(activeSession.expiresAt).toLocaleString()}`;
+      qrSection.classList.remove("hidden");
+      setStatus(status, "QR ready. Students can scan it now.", "success");
+    }
+
+    const latestIntervalNumber = qrSessions[qrSessions.length - 1]?.intervalNumber ?? currentIntervalNumber;
+    if (!isLoadingSessions && (latestIntervalNumber - currentIntervalNumber) <= 2) {
+      generateQr();
+      return;
+    }
+
+    scheduleNextRotation();
+  }
+
   async function generateQr() {
+    if (isLoadingSessions) {
+      return;
+    }
+
+    isLoadingSessions = true;
+    clearRotationTimer();
     setStatus(status, "Generating QR session...");
 
     try {
@@ -63,35 +143,22 @@ function initTeacherPage() {
         })
       });
 
-      qrImage.src = data.qrDataUrl;
-      studentUrl.textContent = data.studentUrl;
-      expiry.textContent = `Expires at: ${new Date(data.expiresAt).toLocaleString()}`;
-      qrSection.classList.remove("hidden");
-      setStatus(status, "QR ready. Students can scan it now.", "success");
-
-      if (refreshTimer) {
-        window.clearTimeout(refreshTimer);
-      }
-
-      refreshTimer = window.setTimeout(() => {
-        generateQr();
-      }, qrRefreshMs);
+      qrSessions = Array.isArray(data.sessions) ? data.sessions : [];
+      currentToken = "";
+      renderActiveQr();
     } catch (error) {
       setStatus(status, error.message, "error");
+      if (qrSessions.length) {
+        scheduleNextRotation();
+      }
+    } finally {
+      isLoadingSessions = false;
     }
   }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     await generateQr();
-  });
-
-  dateInput.addEventListener("change", () => {
-    form.requestSubmit();
-  });
-
-  slotSelect.addEventListener("change", () => {
-    form.requestSubmit();
   });
 
   form.requestSubmit();
@@ -122,18 +189,12 @@ function initStudentPage() {
   const capturedImages = [];
   meta.textContent = `Date: ${date || "Not set"} | Slot: ${slot || "Not set"} | Token: ${token || "Missing"}`;
 
-  async function validateQr() {
-    if (!token || !date || !slot) {
-      setStatus(status, "Open this page from the generated QR link.", "error");
-      return;
-    }
+  let isSubmittingAttendance = false;
 
-    try {
-      await requestJson(`/api/student/validate?token=${encodeURIComponent(token)}&date=${encodeURIComponent(date)}&slot=${encodeURIComponent(slot)}`);
-      setStatus(status, "QR validated. Start camera and capture 3 images.");
-    } catch (error) {
-      setStatus(status, error.message, "error");
-    }
+  if (!token || !date || !slot) {
+    setStatus(status, "Open this page from the generated QR link.", "error");
+  } else {
+    setStatus(status, "QR loaded. Start camera and capture 3 images.");
   }
 
   function refreshPreview() {
@@ -195,6 +256,10 @@ function initStudentPage() {
   });
 
   submitButton.addEventListener("click", async () => {
+    if (isSubmittingAttendance) {
+      return;
+    }
+
     if (capturedImages.length !== 3) {
       setStatus(status, "Capture all 3 images before verification.", "error");
       return;
@@ -206,6 +271,8 @@ function initStudentPage() {
     }
 
     setStatus(status, "Verifying attendance...");
+    isSubmittingAttendance = true;
+    submitButton.disabled = true;
 
     try {
       const data = await requestJson("/api/student/attendance", {
@@ -225,10 +292,11 @@ function initStudentPage() {
       setStatus(status, data.message, "success");
     } catch (error) {
       setStatus(status, error.message, "error");
+    } finally {
+      isSubmittingAttendance = false;
+      submitButton.disabled = false;
     }
   });
-
-  validateQr();
 }
 
 function buildAttendanceQuery() {

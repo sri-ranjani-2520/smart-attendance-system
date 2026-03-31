@@ -4,16 +4,7 @@ import { Student } from "../models/Student.js";
 import { SLOTS } from "../utils/constants.js";
 import { env } from "../config/env.js";
 import { verifyStudentImages } from "../services/visionService.js";
-
-function parseScannedInterval(token) {
-  const parts = token.split("_");
-  if (parts.length !== 2) {
-    return null;
-  }
-
-  const parsed = Number(parts[1]);
-  return Number.isFinite(parsed) ? parsed : null;
-}
+import { parseScannedInterval } from "../utils/qr.js";
 
 export async function validateQr(req, res, next) {
   try {
@@ -89,7 +80,10 @@ export async function submitAttendance(req, res, next) {
       return res.status(409).json({ error: "Attendance already marked for this student, date and slot" });
     }
 
-    const student = await Student.findOne({ regNo: normalizedRegNo }).lean();
+    const student = await Student.findOne({ regNo: normalizedRegNo, active: true }).lean();
+    if (!student) {
+      return res.status(403).json({ error: "Only approved active students can mark attendance" });
+    }
 
     let verification;
     try {
